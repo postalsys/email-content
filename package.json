@@ -71,10 +71,10 @@
         "@eslint/js": "10.0.1",
         "@types/node": "26.6.11",
         "c8": "12.0.0",
-        "eslint": "10.15.0",
-        "eslint-config-prettier": "10.1.8",
+        "eslint": "10.16.0",
+        "eslint-config-prettier": "10.1.9",
         "globals": "17.14.0",
-        "mailparser": "3.15.0",
+        "mailparser": "3.15.1",
         "prettier": "3.10.1",
         "typescript": "6.0.3",
         "typescript-eslint": "8.74.0"
