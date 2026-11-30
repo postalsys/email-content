@@ -1,44 +1,44 @@
 name: release
 
 on:
-  push:
-    branches: [master, main]
-  workflow_dispatch:
+    push:
+        branches: [master, main]
+    workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+    contents: write
+    pull-requests: write
+    id-token: write
 
 jobs:
-  release-please:
-    runs-on: ubuntu-latest
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-    steps:
-      - uses: googleapis/release-please-action@v5
-        id: release
-        with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+    release-please:
+        runs-on: ubuntu-latest
+        outputs:
+            release_created: ${{ steps.release.outputs.release_created }}
+        steps:
+            - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+              id: release
+              with:
+                  config-file: release-please-config.json
+                  manifest-file: .release-please-manifest.json
 
-  publish:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.x
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm test
-      # Authentication is npm trusted publishing over OIDC: no token, and id-token: write above.
-      #
-      # Provenance is deliberately NOT requested. Sigstore rejects attestations built from a private
-      # source repository ("Only public source repositories are supported when publishing with
-      # provenance", npm error E422), and this repository is private. Add --provenance here if and
-      # when the repository is made public.
-      - run: npm publish
+    publish:
+        needs: release-please
+        if: needs.release-please.outputs.release_created == 'true'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24.x
+                  registry-url: https://registry.npmjs.org
+                  package-manager-cache: false
+            - run: npm ci
+            - run: npm test
+            # Authentication is npm trusted publishing over OIDC: no token, and id-token: write above.
+            #
+            # Provenance is deliberately NOT requested. Sigstore rejects attestations built from a private
+            # source repository ("Only public source repositories are supported when publishing with
+            # provenance", npm error E422), and this repository is private. Add --provenance here if and
+            # when the repository is made public.
+            - run: npm publish
