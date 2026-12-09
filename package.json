@@ -65,19 +65,19 @@
     "dependencies": {
         "@zone-eu/mailsplit": "5.4.31",
         "libmime": "5.6.5",
-        "node-html-parser": "9.0.7"
+        "node-html-parser": "9.0.17"
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",
         "@types/node": "26.6.11",
         "c8": "12.0.0",
         "eslint": "10.16.0",
-        "eslint-config-prettier": "10.1.9",
+        "eslint-config-prettier": "10.2.0",
         "globals": "17.15.0",
         "mailparser": "3.15.2",
-        "prettier": "3.10.1",
+        "prettier": "3.10.2",
         "typescript": "6.0.3",
-        "typescript-eslint": "8.74.0"
+        "typescript-eslint": "8.75.0"
     },
     "overrides": {
         "glob": "14.0.6",
