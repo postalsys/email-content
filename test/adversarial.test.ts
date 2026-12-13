@@ -345,7 +345,7 @@ describe('hostile input stays bounded', () => {
         // The parser ignores an end tag that does not name the open element, so a count of start
         // tags against end tags is defeated by padding with end tags that close nothing: each of
         // these copies nets at most one tag while leaving one to three open.
-        for (const unit of ['<a><b><c>y</a></b>', '<b>x</i>', '<td><font>x</td>', '<b>x</B>', '<b title="x></b>">', '<a>x</a!>', '<ul><li><b>x</ul>']) {
+        for (const unit of ['<a><b><c>y</a></b>', '<b>x</i>', '<td><font>x</td>', '<b title="x></b>">', '<a>x</a!>', '<ul><li><b>x</ul>']) {
             assert.equal(isPathologicalHtml(unit.repeat(1000)), true, unit);
         }
     });
@@ -374,7 +374,6 @@ describe('hostile input stays bounded', () => {
             '<a><b><c>y</a></b>',
             '<b>x</i>',
             '<td><font>x</td>',
-            '<b>x</B>',
             '<b title="x></b>">',
             '<a>x</a!>',
             '<tr>',
@@ -383,7 +382,12 @@ describe('hostile input stays bounded', () => {
             '<table><tr><td>x',
             '<tbody><tr><td><b>x</tbody>',
             '<tr><td>a<td>b',
-            '<tbody><tr><td>x'
+            '<tbody><tr><td>x',
+            // a slash after an unquoted attribute value belongs to the value, so the tag stays open
+            '<b x=y/>',
+            '<p>x<center>y',
+            '<ruby>a<rt>b<rt>c',
+            '<select><option>a<optgroup>b'
         ];
         for (const unit of unbalanced) {
             const html = unit.repeat(20);
@@ -401,10 +405,96 @@ describe('hostile input stays bounded', () => {
             '<!--<b>-->',
             '<table><tfoot><tr><td>x</table>',
             '<br/>',
-            '<div/>'
+            '<div/>',
+            // end tags match in any case (node-html-parser 9.0.18 and later)
+            '<b>x</B>',
+            '<h1>a<h2>b',
+            '<p>x<li>y',
+            '<textarea/>x'
         ]) {
             const html = unit.repeat(20);
             assert.ok(scanMarkup(html).unclosedTags <= 1, `${unit}: ${scanMarkup(html).unclosedTags} left open`);
+        }
+    });
+
+    it('leaks open elements at the rate the parser does, over generated markup', () => {
+        // A differential check against the parser: for random units of tags, end tags, attributes,
+        // self-closing forms and text, the elements the guard counts open must grow with the number
+        // of copies exactly as the parser's tree deepens. An underestimate is the dangerous side,
+        // since it lets through markup the parser takes cubic time over.
+        const parserDepth = (html: string): number => {
+            let deepest = 0;
+            const walk = (node: Node, depth: number) => {
+                if (depth > deepest) {
+                    deepest = depth;
+                }
+                for (const child of node.childNodes) {
+                    if (child.nodeType === NodeType.ELEMENT_NODE) {
+                        walk(child, depth + 1);
+                    }
+                }
+            };
+            walk(parse(html, { parseNoneClosedTags: true, comment: false }), 0);
+            return deepest;
+        };
+        const tags = [
+            'b',
+            'B',
+            'i',
+            'div',
+            'DIV',
+            'Div',
+            'p',
+            'P',
+            'li',
+            'ul',
+            'h1',
+            'h2',
+            'td',
+            'tr',
+            'table',
+            'dt',
+            'dd',
+            'option',
+            'select',
+            'optgroup',
+            'rt',
+            'rp',
+            'ruby',
+            'center',
+            'xmp',
+            'textarea',
+            'TITLE',
+            'script',
+            'plaintext',
+            'br',
+            'img'
+        ];
+        let seed = 7;
+        const next = (n: number): number => {
+            seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+            return seed % n;
+        };
+        const pick = <T>(list: readonly T[]): T => list[next(list.length)] as T;
+        const pieces: (() => string)[] = [
+            () => `<${pick(tags)}>`,
+            () => `</${pick(tags)}>`,
+            () => `<${pick(tags)} x=y/>`,
+            () => `<${pick(tags)} x="y"/>`,
+            () => `<${pick(tags)}/>`,
+            () => `<${pick(tags)} a='>'>`,
+            () => `<${pick(tags)}/x>`,
+            () => 'x',
+            () => '<'
+        ];
+        for (let n = 0; n < 600; n++) {
+            let unit = '';
+            for (let k = 0, len = 1 + next(4); k < len; k++) {
+                unit += pick(pieces)();
+            }
+            const guard = scanMarkup(unit.repeat(40)).unclosedTags - scanMarkup(unit.repeat(20)).unclosedTags;
+            const parser = parserDepth(unit.repeat(40)) - parserDepth(unit.repeat(20));
+            assert.equal(guard, parser, unit);
         }
     });
 

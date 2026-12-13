@@ -455,32 +455,76 @@ function closeTable(table: Readonly<Record<string, readonly string[]>>): Map<str
 /** node-html-parser's own void list, so only these spellings leave nothing open. */
 const VOID_TAGS = withUpperCase(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
-/** Elements whose content the parser skips to the end tag without parsing. */
-const RAW_TEXT_TAGS = new Set(['script', 'noscript', 'style', 'pre']);
+/** Elements whose content the parser reads as text up to their end tag, in any case. */
+const RAW_TEXT_TAGS = new Set(['script', 'noscript', 'style', 'pre', 'textarea', 'title', 'iframe', 'xmp', 'noembed', 'noframes']);
+
+/** The headings, each of which closes an open heading of any level. */
+const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 /**
- * The parser's implicit close rules, keyed by the open element. A start tag named in the first
- * table closes it, an end tag named in the second closes it on the way to its own element, and an
- * open <p> is also closed by the end tag of the element directly containing it, unless that
- * element is one of the exceptions.
+ * The parser's implicit close rules, keyed by the open element (node-html-parser 9.0.21). A start
+ * tag named in the first table closes it, an end tag named in the second closes it on the way to
+ * its own element, and an open <p> is also closed by the end tag of the element directly
+ * containing it, unless that element is one of the exceptions. The tables match the raw tag
+ * names in lower or upper case only, as the parser's do.
  */
 const CLOSED_BY_OPENING = closeTable({
     li: ['li'],
-    p: ['p', 'div'],
+    p: [
+        'address',
+        'article',
+        'aside',
+        'blockquote',
+        'details',
+        'dialog',
+        'div',
+        'dl',
+        'fieldset',
+        'figcaption',
+        'figure',
+        'footer',
+        'form',
+        ...HEADINGS,
+        'header',
+        'hgroup',
+        'hr',
+        'main',
+        'menu',
+        'nav',
+        'ol',
+        'p',
+        'pre',
+        'search',
+        'section',
+        'ul',
+        'li',
+        'dt',
+        'dd',
+        'center',
+        'dir',
+        'listing',
+        'plaintext',
+        'summary',
+        'xmp'
+    ],
     b: ['div'],
     td: ['td', 'th', 'tr', 'tbody', 'tfoot'],
     th: ['td', 'th', 'tr', 'tbody', 'tfoot'],
     tr: ['tr', 'tbody', 'tfoot'],
     thead: ['tbody', 'tfoot'],
     tbody: ['tbody', 'tfoot'],
-    h1: ['h1'],
-    h2: ['h2'],
-    h3: ['h3'],
-    h4: ['h4'],
-    h5: ['h5'],
-    h6: ['h6'],
+    h1: HEADINGS,
+    h2: HEADINGS,
+    h3: HEADINGS,
+    h4: HEADINGS,
+    h5: HEADINGS,
+    h6: HEADINGS,
     dt: ['dt', 'dd'],
-    dd: ['dt', 'dd']
+    dd: ['dt', 'dd'],
+    option: ['option', 'optgroup'],
+    optgroup: ['optgroup'],
+    rt: ['rt', 'rp'],
+    rp: ['rt', 'rp']
 });
 const CLOSED_BY_CLOSING = closeTable({
     li: ['ul', 'ol'],
@@ -494,22 +538,67 @@ const CLOSED_BY_CLOSING = closeTable({
     tbody: ['table'],
     tfoot: ['table'],
     dt: ['dl', 'body', 'html'],
-    dd: ['dl', 'body', 'html']
+    dd: ['dl', 'body', 'html'],
+    option: ['select', 'optgroup', 'datalist'],
+    optgroup: ['select'],
+    rt: ['ruby'],
+    rp: ['ruby']
 });
 const P_NOT_CLOSED_BY = new Set(['a', 'audio', 'del', 'ins', 'map', 'noscript', 'video']);
 
-/** Where a tag name ends: the parser's name runs to whitespace or the end of the tag. */
-const TAG_NAME_END = /[\s>]/g;
+/**
+ * A tag name as the parser's markup pattern reads it: an ASCII letter, then the characters of its
+ * name class. The parser leaves anything after the name that is not whitespace, `/>` or `>`
+ * unmatched, so such a `<` is text.
+ */
+const TAG_NAME =
+    /[a-zA-Z][-.:0-9_a-zA-Z@\xB7\xC0-\xD6\xD8-\xF6ø-ΡΣ-ϙϛ-ϯϷ-ϿЀ-ӿԀ-ԯᴀ-ᴫᵫ-ᵷᵹ-ᶚḀ-ẛἀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼΩK-ÅℲⅎⅠ-ↈⱠ-ⱿꜢ-ꞇꞋ-ꞎꞐ-ꞭꞰ-ꞷꟷ-ꟿꬰ-ꭚꭜ-ꭟꭤ-ꭥﬀ-ﬆﬓ-ﬗＡ-Ｚａ-ｚ\x37F-῿‌-‍‿-⁀⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�]*/uy;
+
+/** The parser's attribute pattern, read to tell a slash that ends an unquoted value from one that closes the tag. */
+const ATTRIBUTE = /(=[^\t\n\f\r />=]*|[^\t\n\f\r />=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*((?:'[^']*')|(?:"[^"]*")|[^\t\n\f\r ]*))?/g;
+
+/** Whether the attributes of a tag end in an unquoted value, so the slash before its `>` belongs to that value. */
+function endsWithUnquotedValue(attributes: string): boolean {
+    let last: RegExpExecArray | null = null;
+    ATTRIBUTE.lastIndex = 0;
+    for (let match = ATTRIBUTE.exec(attributes); match; match = ATTRIBUTE.exec(attributes)) {
+        last = match;
+    }
+    if (!last || last.index + last[0].length !== attributes.length) {
+        return false;
+    }
+    const value = last[2];
+    return value !== undefined && value[0] !== "'" && value[0] !== '"';
+}
 
 function isAsciiLetter(code: number): boolean {
     return (code >= 97 && code <= 122) || (code >= 65 && code <= 90);
+}
+
+/** Whether an end tag names an open element: the same name, ASCII letters compared in either case. */
+function matchesTagName(open: string, name: string): boolean {
+    if (open === name) {
+        return true;
+    }
+    if (open.length !== name.length) {
+        return false;
+    }
+    for (let i = 0; i < name.length; i++) {
+        const a = open.charCodeAt(i);
+        const b = name.charCodeAt(i);
+        const lower = a | 32;
+        if (a !== b && (lower !== (b | 32) || lower < 97 || lower > 122)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /** Apply an end tag to the open elements the way the parser does. */
 function closeElement(stack: string[], name: string): void {
     while (stack.length) {
         const top = stack[stack.length - 1] as string;
-        if (top === name) {
+        if (matchesTagName(top, name)) {
             stack.pop();
             return;
         }
@@ -528,16 +617,43 @@ function closeElement(stack: string[], name: string): void {
 }
 
 /**
+ * Where the end tag of a raw text element starts: `</` and its name in any case, followed by `/`,
+ * `>` or whitespace, as the parser looks for it. -1 when there is none.
+ */
+function findRawTextEnd(html: string, name: string, from: number, find: (needle: string, from: number) => number): number {
+    const lower = name.toLowerCase();
+    for (let at = find('</', from); at !== -1; at = html.indexOf('</', at + 2)) {
+        let k = 0;
+        while (k < lower.length) {
+            let code = html.charCodeAt(at + 2 + k);
+            if (code >= 65 && code <= 90) {
+                code += 32;
+            }
+            if (code !== lower.charCodeAt(k)) {
+                break;
+            }
+            k++;
+        }
+        const delimiter = html.charAt(at + 2 + lower.length);
+        if (k === lower.length && (delimiter === '/' || delimiter === '>' || /^\s$/.test(delimiter))) {
+            return at;
+        }
+    }
+    return -1;
+}
+
+/**
  * The elements node-html-parser would leave open at the end of the document, and the number of
  * text runs it would create, from one linear pass over the source.
  *
  * Tags are delimited the way the parser's markup pattern delimits them: a name starts with an
- * ASCII letter right after `<` or `</` and runs to the next whitespace or `>`, a quoted attribute
- * value may contain `>` when its closing quote exists, a comment or CDATA section is one unit, and
- * the content of a raw text element is skipped to its end tag, or to the end of the input when
- * there is none, which is where the parser stops too. A `<` that opens no tag is text. Searches
- * for a delimiter that is not there are remembered, so an input full of unterminated quotes or
- * comments does not rescan its suffix once per opener.
+ * ASCII letter right after `<` or `</` and runs over the characters of the parser's name class,
+ * and the tag only counts when whitespace, `/>` or `>` follows the name. A quoted attribute value
+ * may contain `>` when its closing quote exists, a comment or CDATA section is one unit, and the
+ * content of a raw text element is skipped to its end tag, or to the end of the input when there
+ * is none, which is where the parser stops too; so does `<plaintext>`. A `<` that opens no tag is
+ * text. Searches for a delimiter that is not there are remembered, so an input full of
+ * unterminated quotes or comments does not rescan its suffix once per opener.
  */
 export function scanMarkup(html: string): { unclosedTags: number; textRuns: number } {
     const stack: string[] = [];
@@ -581,22 +697,49 @@ export function scanMarkup(html: string): { unclosedTags: number; textRuns: numb
             i = lt + 1;
             continue;
         }
-        TAG_NAME_END.lastIndex = nameStart;
-        const nameEnd = TAG_NAME_END.exec(html)?.index ?? html.length;
+        TAG_NAME.lastIndex = nameStart;
+        TAG_NAME.test(html);
+        const nameEnd = TAG_NAME.lastIndex;
+        const name = html.slice(nameStart, nameEnd);
 
         let gt = -1;
-        for (let p = nameEnd; p < html.length; p++) {
-            const code = html.charCodeAt(p);
-            if (code === 62) {
-                gt = p;
-                break;
-            }
-            if (code === 34 || code === 39) {
-                const close = find(html.charAt(p), p + 1);
-                if (close !== -1) {
-                    p = close;
+        let selfClosing = false;
+        let attributesEnd = nameEnd;
+        const after = html.charCodeAt(nameEnd);
+        if (after === 62) {
+            gt = nameEnd;
+        } else if (after === 47 && html.charCodeAt(nameEnd + 1) === 62) {
+            gt = nameEnd + 1;
+            selfClosing = true;
+        } else if (/^\s$/.test(html.charAt(nameEnd))) {
+            for (let p = nameEnd; p < html.length; p++) {
+                const code = html.charCodeAt(p);
+                if (code === 62) {
+                    gt = p;
+                    break;
+                }
+                if (code === 34 || code === 39) {
+                    const close = find(html.charAt(p), p + 1);
+                    if (close !== -1) {
+                        p = close;
+                    }
                 }
             }
+            if (gt !== -1) {
+                // The whitespace and a slash in front of the ">" are outside the attributes
+                attributesEnd = gt;
+                if (html.charCodeAt(gt - 1) === 47) {
+                    selfClosing = true;
+                    attributesEnd--;
+                }
+                while (attributesEnd > nameEnd && /^\s$/.test(html.charAt(attributesEnd - 1))) {
+                    attributesEnd--;
+                }
+            }
+        } else {
+            // Something else follows the name, so the parser's pattern does not match here.
+            i = lt + 1;
+            continue;
         }
         if (gt === -1) {
             // Without a ">" no tag matches here or anywhere after, so the rest is text.
@@ -605,29 +748,38 @@ export function scanMarkup(html: string): { unclosedTags: number; textRuns: numb
         }
         i = gt + 1;
 
-        let name = html.slice(nameStart, nameEnd);
-        const selfClosing = html.charCodeAt(gt - 1) === 47;
-        if (selfClosing && nameEnd === gt) {
-            // "<br/>": the slash belongs to the tag, not to the name.
-            name = name.slice(0, -1);
-        }
         if (closing) {
             closeElement(stack, name);
             continue;
+        }
+        // A slash after an unquoted value is part of that value, so the tag stays open.
+        if (selfClosing && !VOID_TAGS.has(name) && endsWithUnquotedValue(html.slice(nameEnd, attributesEnd))) {
+            selfClosing = false;
         }
         // A start tag keeps closing open elements for as long as the new top is one it closes too,
         // so "<tr>" inside "<tr><td>" closes the cell and then the row.
         while (!selfClosing && stack.length && CLOSED_BY_OPENING.get(stack[stack.length - 1] as string)?.has(name)) {
             stack.pop();
         }
-        if (RAW_TEXT_TAGS.has(name.toLowerCase())) {
-            const end = find(`</${name}>`, gt + 1);
-            if (end === -1) {
-                // The content runs to the end of the input, and the parser stops there.
+        const lower = name.toLowerCase();
+        if (lower === 'plaintext') {
+            // Everything after it is its text, and it stays open unless written self-closing.
+            if (!selfClosing) {
                 stack.push(name);
+            }
+            break;
+        }
+        if (RAW_TEXT_TAGS.has(lower)) {
+            const end = findRawTextEnd(html, name, gt + 1, find);
+            const endGt = end === -1 ? -1 : html.indexOf('>', end);
+            if (endGt === -1) {
+                // The content runs to the end of the input, and the parser stops there.
+                if (!selfClosing) {
+                    stack.push(name);
+                }
                 break;
             }
-            i = end + name.length + 3;
+            i = endGt + 1;
             continue;
         }
         if (selfClosing || VOID_TAGS.has(name)) {
