@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.25](https://github.com/postalsys/email-content/compare/v0.1.24...v0.1.25) (2026-12-13)
+
+
+### Bug Fixes
+
+* update dependencies and follow node-html-parser 9.0.21 in the open element guard ([779a5a6](https://github.com/postalsys/email-content/commit/779a5a60635e35626c9cd8fa018476aab1cb1921))
+
 ## [0.1.24](https://github.com/postalsys/email-content/compare/v0.1.23...v0.1.24) (2026-12-09)
 
 
