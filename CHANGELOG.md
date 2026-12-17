@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.26](https://github.com/postalsys/email-content/compare/v0.1.25...v0.1.26) (2026-12-17)
+
+
+### Bug Fixes
+
+* hide Gmail reply history when the signature sits below it ([bc4b9b9](https://github.com/postalsys/email-content/commit/bc4b9b9642a08b94eb7e115c1d28739e36e00fae))
+
 ## [0.1.25](https://github.com/postalsys/email-content/compare/v0.1.24...v0.1.25) (2026-12-13)
 
 
