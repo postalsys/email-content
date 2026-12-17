@@ -154,6 +154,77 @@ function findRuns(blocks: readonly Block[]): Run[] {
     return runs;
 }
 
+/** Caps on a signature found below the quoted history, the same bounds the footer scan uses. */
+const MAX_TRAILING_SIGNATURE_BLOCKS = 6;
+const MAX_TRAILING_SIGNATURE_WORDS = 60;
+
+/**
+ * The sender's own signature, placed below the quoted history.
+ *
+ * Gmail's default puts the signature after the quote rather than between the reply and the quote,
+ * so it falls outside the authored region the footer scan covers. Left as NEW_CONTENT it was worse
+ * than untidy: it read as an answer written below the quote, which in plain text made the whole
+ * history look interleaved and kept it visible as INLINE_QUOTE, and in HTML the two
+ * representations then disagreed and the history could only be collapsed, never hidden.
+ *
+ * Only the top posted shape qualifies: the sender wrote above the first quote, then one unbroken
+ * quoted region, then the RFC 3676 delimiter, the one signature signal strong enough to stand on
+ * its own. Anything authored between the first quote and the delimiter makes it an inline or
+ * bottom posted reply, where the trailing quote may be the context for an answer, and those keep
+ * their earlier handling: on the gpt-5.6-sol reference set an interleaved reply ending in a quote
+ * and a signature otherwise lost its inline context. The tail is bounded like the footer scan, and
+ * SIGNATURE only ever collapses.
+ */
+function labelSignatureBelowHistory(
+    blocks: readonly Block[],
+    decisions: readonly BlockDecision[],
+    forwardAnchor: number,
+    set: (index: number, label: Label, confidence: number, reasons: Reason[]) => void
+): void {
+    let firstQuoted = -1;
+    let delimiter = -1;
+    for (const block of blocks) {
+        if (block.features.isAllBlank) {
+            continue;
+        }
+        if (isQuote(block) || isAnchorBlock(block)) {
+            firstQuoted = firstQuoted === -1 ? block.index : firstQuoted;
+            delimiter = -1;
+        } else if (firstQuoted !== -1 && delimiter === -1) {
+            if (!block.evidence.some(item => item.id === 'signature:dash_dash_space' && item.strength >= 0.9)) {
+                // Authored text after the first quote: inline or bottom posted, not this shape.
+                return;
+            }
+            delimiter = block.index;
+        }
+    }
+    if (delimiter === -1 || (forwardAnchor !== -1 && delimiter >= forwardAnchor)) {
+        return;
+    }
+
+    let words = 0;
+    let collected = 0;
+    for (let i = delimiter; i < blocks.length; i++) {
+        const block = blocks[i] as Block;
+        if (block.features.isAllBlank) {
+            continue;
+        }
+        words += block.features.wordCount;
+        collected++;
+        if (collected > MAX_TRAILING_SIGNATURE_BLOCKS || words > MAX_TRAILING_SIGNATURE_WORDS || decisions[i]?.label !== 'NEW_CONTENT') {
+            return;
+        }
+    }
+
+    const signsSomething = decisions.some((decision, i) => i < firstQuoted && decision.label === 'NEW_CONTENT' && hasWords(decision.block));
+    if (!signsSomething) {
+        return;
+    }
+    for (let i = delimiter; i < blocks.length; i++) {
+        set(i, 'SIGNATURE', 0.95, ['dash_dash_delimiter']);
+    }
+}
+
 /**
  * Classify one representation's blocks.
  *
@@ -445,6 +516,8 @@ export function classifyBlocks(blocks: readonly Block[], options: ClassifyOption
             set(i, 'SIGNATURE', confidence, [reason]);
         }
     }
+
+    labelSignatureBelowHistory(blocks, decisions, forwardAnchor, set);
 
     // Pass 3: regions.
     const runs = findRuns(blocks);

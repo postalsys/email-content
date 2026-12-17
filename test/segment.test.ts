@@ -45,6 +45,36 @@ describe('text segmentation', () => {
         assert.ok(header.evidence.some(evidence => evidence.kind === 'reply-anchor'));
     });
 
+    it('joins an attribution whose "wrote:" was wrapped onto the next line', () => {
+        // Gmail hard wraps plain text, so a long attribution ends with a bare "wrote:" line. Left
+        // apart, that line was a paragraph of new content between the anchor and the quote.
+        const sample = 'Thanks!\n\nOn Tue, Dec 15, 2026 at 7:32 AM Carol Example <carol@example.com>\nwrote:\n\n> Earlier text';
+        const { canonical, blocks } = segmentTextBlocks(sample, 'TEXT');
+        assert.equal(blocks.map(block => block.text).join(''), canonical.text);
+        const header = blocks.find(block => block.kind === 'reply_header');
+        assert.ok(header, 'expected a reply_header block');
+        assert.equal(header.content, 'On Tue, Dec 15, 2026 at 7:32 AM Carol Example <carol@example.com>\nwrote:');
+        assert.ok(header.evidence.some(evidence => evidence.id === 'reply:on_x_wrote_en' && evidence.strength >= 0.9));
+        assert.ok(!blocks.some(block => block.kind === 'paragraph' && block.content === 'wrote:'));
+    });
+
+    it('does not join a wrapped attribution with a line that does not complete it', () => {
+        const sample = 'On Tue, Dec 15, 2026 at 7:32 AM Carol Example <carol@example.com>\nThe rest of the paragraph.';
+        const { blocks } = segmentTextBlocks(sample, 'TEXT');
+        const header = blocks.find(block => block.kind === 'reply_header');
+        assert.ok(header);
+        assert.ok(!header.content.includes('The rest'));
+        assert.ok(header.evidence.every(evidence => evidence.strength < 0.9));
+    });
+
+    it('keeps a complete attribution on the following line as its own anchor', () => {
+        const sample = 'On Tue, Dec 15, 2026 at 7:32 AM we met.\nOn Wed, Dec 16, 2026 at 9:00 AM Carol Example <carol@example.com> wrote:\n> Earlier text';
+        const { blocks } = segmentTextBlocks(sample, 'TEXT');
+        const headers = blocks.filter(block => block.kind === 'reply_header');
+        assert.equal(headers.length, 2);
+        assert.match(headers[1]?.content ?? '', /^On Wed/);
+    });
+
     it('detects an embedded header block but not a single header-like line', () => {
         const withBlock = segmentTextBlocks('From: a@b.com\nSent: Monday, 13 January 2025 09:15\nTo: c@d.com\nSubject: Hello\n\nbody', 'TEXT');
         assert.ok(withBlock.blocks.some(block => block.kind === 'quoted_header_block'));

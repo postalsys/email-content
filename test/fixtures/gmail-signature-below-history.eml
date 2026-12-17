@@ -1,0 +1,89 @@
+From: Carol Example <carol@example.com>
+To: Support Desk <support@example.net>
+Subject: Re: Nightly sync runs twice
+Date: Thu, 17 Dec 2026 22:06:40 +0200
+Message-ID: <CAF8sig-below-history@mail.gmail.com>
+In-Reply-To: <A1B2C3D4-0000-4000-8000-000000000001@example.com>
+References: <reply-from-support@example.net> <A1B2C3D4-0000-4000-8000-000000000001@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="000000000000sigbelow"
+
+--000000000000sigbelow
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+Thanks, the upgrade fixed it, the job now runs once.
+
+On Tue, Dec 15, 2026 at 7:32=E2=80=AFAM Carol Example <carol@example.com=
+>
+wrote:
+
+> Thanks! We will upgrade later this week, for now we cleared the lock and
+> it helps for the moment.
+>
+> Best,
+> Carol
+>
+> On 14 Dec 2026, at 23:39, Support Desk <support@example.net> wrote:
+>
+> Hi Carol,
+>
+> This is fixed in version 4.2.1. The scheduler kept a stale lock between
+> restarts, so a second worker picked up the same job.
+>
+> Best regards,
+> Dana
+>
+>
+> On Mon, Dec 14, 2026, 4:14 PM, Carol Example <carol@example.com>
+> wrote:
+>
+> Hi Dana,
+>
+> Our nightly sync runs twice since the last update. Both workers log the
+> same job id a few seconds apart.
+>
+> Best,
+> Carol
+>
+> --
+> Carol Example
+> Platform Lead
+>
+>
+
+--=20
+Carol Example
+Platform Lead
+
+--000000000000sigbelow
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div dir=3D"ltr">Thanks, the upgrade fixed it, the job now runs once.</div>=
+<br><div class=3D"gmail_quote gmail_quote_container"><div dir=3D"ltr" class=
+=3D"gmail_attr">On Tue, Dec 15, 2026 at 7:32=E2=80=AFAM Carol Example &lt;<=
+a href=3D"mailto:carol@example.com">carol@example.com</a>&gt; wrote:<br></d=
+iv><blockquote class=3D"gmail_quote" style=3D"margin:0px 0px 0px 0.8ex;bord=
+er-left:1px solid rgb(204,204,204);padding-left:1ex"><div dir=3D"auto">Than=
+ks! We will upgrade later this week, for now we cleared the lock and it hel=
+ps for the moment.<div><br><div dir=3D"ltr">Best,<div>Carol</div></div><div=
+ dir=3D"ltr"><br><blockquote type=3D"cite">On 14 Dec 2026, at 23:39, Suppor=
+t Desk &lt;<a href=3D"mailto:support@example.net">support@example.net</a>&g=
+t; wrote:<br><br></blockquote></div><blockquote type=3D"cite"><div dir=3D"l=
+tr"><div>Hi Carol,</div><div><br></div><div>This is fixed in version 4.2.1.=
+ The scheduler kept a stale lock between restarts, so a second worker picke=
+d up the same job.</div><div><br></div><div>Best regards,</div><div>Dana</d=
+iv><br><div><br><blockquote type=3D"cite"><div>On Mon, Dec 14, 2026, 4:14 P=
+M, Carol Example &lt;<a href=3D"mailto:carol@example.com">carol@example.com=
+</a>&gt; wrote:</div><br><div><div dir=3D"ltr"><p dir=3D"ltr">Hi Dana,</p><=
+p dir=3D"ltr">Our nightly sync runs twice since the last update. Both worke=
+rs log the same job id a few seconds apart.</p><p>Best,<br>Carol</p><span c=
+lass=3D"gmail_signature_prefix">-- </span><br><div dir=3D"ltr" class=3D"gma=
+il_signature"><div dir=3D"ltr">Carol Example<br>Platform Lead</div></div></=
+div></div></blockquote></div></div></blockquote></div></div></blockquote></=
+div><div><br clear=3D"all"></div><div><br></div><span class=3D"gmail_signat=
+ure_prefix">-- </span><br><div dir=3D"ltr" class=3D"gmail_signature"><div d=
+ir=3D"ltr">Carol Example<br>Platform Lead</div></div>
+
+--000000000000sigbelow--

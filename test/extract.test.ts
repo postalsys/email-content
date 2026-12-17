@@ -228,6 +228,64 @@ describe('extract behaviour by message shape', () => {
         assert.match(visibleText(result), /Grüße aus München/);
     });
 
+    it('hides Gmail history when the signature sits below it', async () => {
+        // Gmail places the signature after the quote by default. Read as new content below the
+        // quote, it kept the HTML history collapsed and made the plain text history interleaved.
+        const raw = readFixture('gmail-signature-below-history.eml');
+        const result = await extract(raw);
+        assert.equal(result.primaryRepresentation, 'html');
+        assert.deepEqual(
+            result.segments.map(segment => [segment.type, segment.visibility]),
+            [
+                ['NEW_CONTENT', 'show'],
+                ['SIGNATURE', 'collapse']
+            ]
+        );
+        assert.match(visibleText(result), /the job now runs once/);
+        assert.equal(result.hiddenSegments.length, 1);
+        assert.equal(result.hiddenSegments[0]?.type, 'REPLY_HISTORY');
+        assert.ok(!result.hiddenSegments[0]?.reasons.includes('representations_disagree'));
+        assert.match(allText(result), /stale lock between restarts/);
+
+        // The plain text alternative alone reaches the same result.
+        const text = raw.toString('utf8');
+        const headers = text.slice(0, text.indexOf('Content-Type: multipart'));
+        const plainBody = text.slice(
+            text.indexOf('\n\n', text.indexOf('Content-Type: text/plain')) + 2,
+            text.indexOf('--000000000000sigbelow\nContent-Type: text/html')
+        );
+        const plain = await extract(`${headers}Content-Type: text/plain; charset="UTF-8"\nContent-Transfer-Encoding: quoted-printable\n\n${plainBody}`);
+        assert.equal(plain.primaryRepresentation, 'text');
+        assert.deepEqual(
+            plain.segments.map(segment => segment.type),
+            ['NEW_CONTENT', 'SIGNATURE']
+        );
+        assert.equal(plain.hiddenSegments[0]?.type, 'REPLY_HISTORY');
+    });
+
+    it('reads a signature below history only when it is short and signs something', async () => {
+        const message = (body: string[]) =>
+            ['From: a@example.com', 'To: b@example.com', 'Subject: Re: Sync', 'Content-Type: text/plain; charset=utf-8', '', ...body, ''].join('\n');
+        const quote = ['On Mon, Dec 14, 2026 at 9:00 AM Bob <bob@example.com> wrote:', '> Does the sync run twice?'];
+
+        // Nothing above the quote: the tail is the message, not a signature.
+        const unsigned = await extract(message([...quote, '', '-- ', 'Yes, it does.']));
+        assert.match(visibleText(unsigned), /Yes, it does/);
+        assert.ok(!unsigned.segments.some(segment => segment.type === 'SIGNATURE'));
+
+        // A long tail after the delimiter is an answer, not a signature.
+        const long = Array.from({ length: 12 }, (_, i) => `Line ${i} of a real answer that goes on.`);
+        const answered = await extract(message(['Short note.', '', ...quote, '', '-- ', ...long]));
+        assert.ok(answered.segments.some(segment => segment.type === 'NEW_CONTENT' && segment.text.includes('Line 11')));
+
+        // Interleaved: an answer between the quotes means the trailing quote may be its context, so
+        // the signature below it must not license hiding that quote.
+        const interleaved = await extract(message(['Hi,', '', ...quote, '', 'It does, every night.', '', '> And the weekly one?', '', '-- ', 'Carol']));
+        assert.match(visibleText(interleaved), /every night/);
+        assert.match(visibleText(interleaved), /And the weekly one/);
+        assert.equal(interleaved.hiddenSegments.length, 0);
+    });
+
     it('keeps a signature visible but collapsed', async () => {
         const result = await extract(readFixture('format-flowed.eml'));
         const signature = result.segments.find(segment => segment.type === 'SIGNATURE');

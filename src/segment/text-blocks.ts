@@ -100,6 +100,35 @@ function classifyKind(lines: readonly TextLine[], forced: BlockKind | undefined)
     return 'paragraph';
 }
 
+/** Longest continuation line that can complete a wrapped attribution. */
+const MAX_ATTRIBUTION_TAIL = 100;
+
+/**
+ * Join an attribution line with its wrapped tail.
+ *
+ * Gmail hard wraps plain text, so a long attribution comes out as "On Tue, Dec 15, 2026 at 7:32 AM
+ * Name <address>" with a bare "wrote:" on the next line. Only the first line matched, at the weak
+ * wrapped strength, and the tail became a one word paragraph of new content between the anchor and
+ * the quote, which made the history read as interleaved answers and kept all of it visible.
+ *
+ * Joined only when the first line already matched on its own, the tail is a short line at the same
+ * quote depth, and the joined text matches more strongly than either line alone, so a complete
+ * attribution on the following line keeps its own block.
+ */
+function wrappedAttribution(lines: readonly TextLine[], index: number, first: Evidence): Evidence | null {
+    const line = lines[index] as TextLine;
+    const next = lines[index + 1];
+    if (!next || next.blank || next.depth !== line.depth || next.content.trim().length > MAX_ATTRIBUTION_TAIL) {
+        return null;
+    }
+    const joined = detectAttributionLine(`${line.content.trimEnd()} ${next.content.trim()}`);
+    if (!joined || joined.strength <= first.strength) {
+        return null;
+    }
+    const alone = detectAttributionLine(next.content);
+    return alone && alone.strength >= joined.strength ? null : joined;
+}
+
 /**
  * Segment a plain text part into blocks.
  *
@@ -124,12 +153,24 @@ export function segmentTextBlocks(raw: string, mimePart: string): { canonical: C
     };
 
     // Line level anchors.
-    for (const line of lines) {
+    for (let index = 0; index < lines.length; index++) {
+        const line = lines[index] as TextLine;
         if (line.blank) {
             continue;
         }
         const attribution = detectAttributionLine(line.content);
         if (attribution) {
+            const wrapped = wrappedAttribution(lines, index, attribution);
+            if (wrapped) {
+                // A two line anchor: the next line joins this block, and the line after it starts
+                // a new one. Skipping the continuation keeps it from being read as an anchor alone.
+                addBoundary({ line: line.index, kind: 'reply_header', evidence: wrapped });
+                if (index + 2 < lines.length) {
+                    addBoundary({ line: index + 2 });
+                }
+                index++;
+                continue;
+            }
             addBoundary({ line: line.index, kind: 'reply_header', evidence: attribution, single: true });
             continue;
         }
