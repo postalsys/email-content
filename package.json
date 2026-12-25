@@ -1,6 +1,6 @@
 {
     "name": "@postalsys/email-content",
-    "version": "0.1.27",
+    "version": "0.1.28",
     "description": "Extract conversationally relevant content from arbitrary email messages",
     "keywords": [
         "email",
