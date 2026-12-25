@@ -63,9 +63,9 @@
         "update": "rm -rf node_modules package-lock.json && ncu -u && npm install"
     },
     "dependencies": {
-        "@zone-eu/mailsplit": "5.4.32",
+        "@zone-eu/mailsplit": "5.4.33",
         "libmime": "5.6.5",
-        "node-html-parser": "9.0.22"
+        "node-html-parser": "9.0.23"
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",
@@ -74,7 +74,7 @@
         "eslint": "10.17.0",
         "eslint-config-prettier": "10.2.0",
         "globals": "17.15.1",
-        "mailparser": "3.15.9",
+        "mailparser": "3.15.12",
         "prettier": "3.10.3",
         "typescript": "6.0.3",
         "typescript-eslint": "8.77.0"
