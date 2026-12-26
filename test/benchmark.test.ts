@@ -10,7 +10,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMessage } from '../src/cli/benchmark';
+import { checkMessage, countCatastrophic } from '../src/cli/benchmark';
 import { coverageOf, eligibleBodyParts, inventoryVisibleInput, requiredCoverageGroups } from '../src/eval/oracle';
 import { parseMessage } from '../src/mime/parse';
 import { extract } from '../src/index';
@@ -37,6 +37,28 @@ async function coverageFor(raw: Buffer) {
 function message(lines: readonly string[]): Buffer {
     return Buffer.from(lines.join('\r\n'), 'utf8');
 }
+
+describe('regression gate', () => {
+    const clean = {
+        emptyFromNonEmpty: 0,
+        everythingHidden: 0,
+        onlySignatureVisible: 0,
+        hiddenWithoutAnchor: 0,
+        forwardedHidden: 0,
+        degradedWithEmptyOutput: 0,
+        messagesMissingCoverage: 0
+    };
+
+    it('passes a run without failures', () => {
+        assert.equal(countCatastrophic(clean), 0);
+    });
+
+    for (const name of Object.keys(clean)) {
+        it(`counts ${name}`, () => {
+            assert.equal(countCatastrophic({ ...clean, [name]: 1 }), 1);
+        });
+    }
+});
 
 describe('input inventory oracle', () => {
     it('sees visible text in a body extraction cannot parse', async () => {

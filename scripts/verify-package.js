@@ -8,7 +8,7 @@
  * 0.0.5 tarball did not contain the behaviour its own tests asserted, because the tests ran against
  * compiled sources and never against a tarball.
  *
- * Four asset states are checked, because "no detector patterns" is the failure that reads as
+ * Five asset states are checked, because "no detector patterns" is the failure that reads as
  * success. Without the JSON files every detector returns nothing, no message is recognised as
  * having history, and the output looks entirely reasonable while being entirely wrong.
  *
@@ -167,6 +167,17 @@ check('an invalid pattern file fails loudly', () => {
     `);
     fs.writeFileSync(target, original);
     assert.match(result.out, /THREW PatternAssetError/, `an invalid asset did not fail loudly: ${result.out}`);
+});
+
+check('a single absent pattern file fails loudly', () => {
+    const target = path.join(patternDir, 'reply-headers.json');
+    fs.rmSync(target);
+    const result = inConsumer(`
+        try { require('${pkg.name}'); console.log('LOADED'); }
+        catch (err) { console.log('THREW', err.name); }
+    `);
+    fs.copyFileSync(path.join(backup, 'reply-headers.json'), target);
+    assert.match(result.out, /THREW PatternAssetError/, `a missing asset did not fail loudly: ${result.out}`);
 });
 
 check('absent pattern files fail loudly', () => {

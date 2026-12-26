@@ -56,7 +56,7 @@ construction and proves nothing. Keep them separate and keep both matching
 `docs/adr-001-document-global-classification.md`.
 
 Malformed **messages** degrade and never throw. Invalid **caller options** throw `ConfigurationError`
-before any processing, and corrupt classifier assets, or none at all, throw `PatternAssetError` at require time (a single missing bundled file does not, it loads as an empty set). Both
+before any processing, and a missing or corrupt classifier asset throws `PatternAssetError` at require time. Both
 are loaded and validated outside the per-message fail-soft catch, because a fault that repeats on
 every message must not look like one more degraded result.
 
@@ -143,7 +143,7 @@ node dist/cli/main.js evaluate --model gpt-5.6-sol --history
 npm run verify:package                               # the packed tarball, not the source tree
 ```
 
-`benchmark` exits non zero if a catastrophic check fires, so it works as a regression gate, except for "only a footer left visible", which is printed but not counted: read that line yourself. The
+`benchmark` exits non zero if any catastrophic check fires, so it works as a regression gate. The
 `--dir` tier runs in CI on every pull request. `evaluate` needs annotations; see
 `docs/annotation.md`. `verify:package` installs the real tarball and checks the README examples and
 the missing/corrupt asset behaviour against it, which source tests cannot do.

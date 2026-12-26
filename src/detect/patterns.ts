@@ -119,10 +119,10 @@ function loadFile(file: string, overrideDir: string | null): LoadedFile {
     if (bundled.ok) {
         return { value: bundled.value, overridden: false };
     }
-    if (bundled.reason === 'invalid') {
-        throw new PatternAssetError(`Bundled pattern file ${file} is corrupt. Reinstall the package.`, file);
-    }
-    return { value: {}, overridden: false };
+    // One absent file disables only some detectors, so the total in assertPatternsLoaded() would not
+    // notice it: without reply-headers.json alone, no reply attribution line is recognised.
+    const fault = bundled.reason === 'invalid' ? 'corrupt' : 'missing';
+    throw new PatternAssetError(`Bundled pattern file ${file} is ${fault}. Reinstall the package.`, file);
 }
 
 function compileLinePatterns(input: unknown, invalid: string[]): LinePattern[] {

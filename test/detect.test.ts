@@ -205,6 +205,30 @@ describe('pattern loading is fail loud', () => {
         resetPatternCache();
     });
 
+    it('refuses to load when a single bundled file is missing', () => {
+        // The bundled directory is fixed at __dirname, so a copy of the compiled module gets an
+        // incomplete one of its own.
+        const compiled = path.dirname(require.resolve('../src/detect/patterns'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'email-content-bundle-'));
+        try {
+            fs.copyFileSync(path.join(compiled, 'patterns.js'), path.join(dir, 'patterns.js'));
+            fs.cpSync(path.join(compiled, 'patterns'), path.join(dir, 'patterns'), { recursive: true });
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            const copy = require(path.join(dir, 'patterns.js')) as { loadPatterns: typeof loadPatterns };
+            assert.ok(copy.loadPatterns(null).replyHeaders.length > 0);
+
+            for (const file of fs.readdirSync(path.join(dir, 'patterns'))) {
+                fs.renameSync(path.join(dir, 'patterns', file), path.join(dir, file));
+                assert.throws(() => copy.loadPatterns(null), { name: 'PatternAssetError', file, message: /is missing/ }, file);
+                // a complete replacement in the override directory is enough
+                assert.doesNotThrow(() => copy.loadPatterns(dir), file);
+                fs.renameSync(path.join(dir, file), path.join(dir, 'patterns', file));
+            }
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     it('reports the bundled source when no override is set', () => {
         withPatternsEnv(undefined, () => {
             assert.deepEqual(patternSource(), { override: null, overriddenFiles: [] });

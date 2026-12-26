@@ -185,6 +185,33 @@ function record(counters: Counters, check: MessageCheck): void {
     }
 }
 
+/**
+ * How many catastrophic check failures a run recorded. Every check the report lists under
+ * CATASTROPHIC CHECKS counts, so a non zero line there always means a non zero exit.
+ */
+export function countCatastrophic(
+    counters: Pick<
+        Counters,
+        | 'emptyFromNonEmpty'
+        | 'everythingHidden'
+        | 'onlySignatureVisible'
+        | 'hiddenWithoutAnchor'
+        | 'forwardedHidden'
+        | 'degradedWithEmptyOutput'
+        | 'messagesMissingCoverage'
+    >
+): number {
+    return (
+        counters.emptyFromNonEmpty +
+        counters.everythingHidden +
+        counters.onlySignatureVisible +
+        counters.hiddenWithoutAnchor +
+        counters.forwardedHidden +
+        counters.degradedWithEmptyOutput +
+        counters.messagesMissingCoverage
+    );
+}
+
 function percentile(values: readonly number[], fraction: number): number {
     if (!values.length) {
         return 0;
@@ -341,12 +368,5 @@ export async function benchmarkCommand(args: ParsedArgs): Promise<number> {
     process.stdout.write(`${out.join('\n')}\n`);
 
     // A non zero exit makes this usable as a regression gate.
-    const failed =
-        counters.emptyFromNonEmpty +
-        counters.everythingHidden +
-        counters.hiddenWithoutAnchor +
-        counters.forwardedHidden +
-        counters.degradedWithEmptyOutput +
-        counters.messagesMissingCoverage;
-    return failed === 0 ? 0 : 1;
+    return countCatastrophic(counters) === 0 ? 0 : 1;
 }
