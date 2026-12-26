@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.29](https://github.com/postalsys/email-content/compare/v0.1.28...v0.1.29) (2026-12-26)
+
+
+### Bug Fixes
+
+* refuse to load when a bundled pattern file is missing ([2bbccf0](https://github.com/postalsys/email-content/commit/2bbccf065d10c6fc199323e1e42383708ce73754))
+
 ## [0.1.28](https://github.com/postalsys/email-content/compare/v0.1.27...v0.1.28) (2026-12-25)
 
 
