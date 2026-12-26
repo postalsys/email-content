@@ -56,7 +56,7 @@ construction and proves nothing. Keep them separate and keep both matching
 `docs/adr-001-document-global-classification.md`.
 
 Malformed **messages** degrade and never throw. Invalid **caller options** throw `ConfigurationError`
-before any processing, and missing classifier assets throw `PatternAssetError` at require time. Both
+before any processing, and corrupt classifier assets, or none at all, throw `PatternAssetError` at require time (a single missing bundled file does not, it loads as an empty set). Both
 are loaded and validated outside the per-message fail-soft catch, because a fault that repeats on
 every message must not look like one more degraded result.
 
@@ -65,14 +65,14 @@ every message must not look like one more degraded result.
 - TypeScript, strict, compiled to CommonJS. See Platform constraints below for the Node and module format rules.
 - **Pattern files must stay loadable through `path.join(__dirname, 'patterns')`.** That exact form is
   what lets @yao-pkg/pkg bundle them without any asset configuration. Computing the path any other
-  way would break single file binaries, and the symptom is silent: no detectors, no error. Verified
+  way would break single file binaries: requiring the package there throws `PatternAssetError`. Verified
   on macOS, Linux and Windows binaries.
 - Prettier: 160 columns, 4 spaces, single quotes, LF, no trailing commas, `arrowParens: avoid`.
 - `node:test` with `node:assert/strict`, files named `*.test.ts`. Tests run against the compiled
   output, never the sources.
 - Exact dependency versions, no `^` or `~`.
 - Conventional Commits, release-please owns the version and CHANGELOG. Never edit them by hand.
-  `fix:` cuts a patch release and `feat:` a minor one, so tooling, docs, CI and formatting changes
+  `fix:` and `feat:` both cut a patch release while the version is below 1.0 (`bump-patch-for-minor-pre-major`), so tooling, docs, CI and formatting changes
   use `chore:`, `build:`, `ci:`, `docs:`, `test:` or `style:`.
 - No `Co-Authored-By` trailer and no AI assistant attribution in commit messages or PR descriptions.
 - `[skip ci]` may be appended to commits that do not change runtime behaviour, but never to a `fix:`
@@ -87,8 +87,8 @@ every message must not look like one more degraded result.
 - **Node.js 20 is the minimum supported version for the library** (`engines.node` is `>=20.0.0`); the
   corpus tooling needs Node 22.5 for `node:sqlite`. Keep that split: nothing reachable from
   `src/index.ts` may use an API newer than Node 20, and `node:sqlite` stays lazily loaded so requiring
-  the package never pulls it in. CI tests 20, 22 and 24. The Node 20 floor is for source installs;
-  EmailEngine's pkg binaries are built against Node 24.
+  the package never pulls it in. CI tests 20, 22, 24 and latest. The Node 20 floor is the
+  library's own: EmailEngine needs Node 22.19 and its pkg binaries are built against Node 24.
 - **Everything that reaches runtime must be genuinely CommonJS-loadable and pure JavaScript.**
   EmailEngine consumes this package and ships as a single-file binary built with `@yao-pkg/pkg`, which
   snapshots a CommonJS module graph and cannot load ES modules or native addons. `require()` of
@@ -98,7 +98,7 @@ every message must not look like one more degraded result.
   (the `await import('./...')` calls in `src/cli/` and `src/corpus/` load this package's own modules
   and compile to `require()`).
 - **How to check:** `npm run test:cjs` runs the whole compiled suite under
-  `NODE_OPTIONS=--no-experimental-require-module`; CI runs it on Node 22 and 24.
+  `NODE_OPTIONS=--no-experimental-require-module`; CI runs it on Node 22 and later.
 - **Pins:** never add or upgrade to an ESM-only dependency. Hold the last CommonJS major in
   `.ncurc.js` (`reject`, or `target` as done for `typescript`) with a comment giving the reason;
   `npm run update` honors it.
@@ -136,13 +136,14 @@ npm run format && npm run lint && npm test
 Then, for anything touching segmentation or classification:
 
 ```bash
+npm run build                                        # npm test does not refresh dist/, which all of these use
 node dist/cli/main.js benchmark --dir test/fixtures  # committed tier, no corpus needed
 node dist/cli/main.js benchmark --sample 3000        # every catastrophic check must read 0
 node dist/cli/main.js evaluate --model gpt-5.6-sol --history
 npm run verify:package                               # the packed tarball, not the source tree
 ```
 
-`benchmark` exits non zero if any catastrophic check fires, so it works as a regression gate; the
+`benchmark` exits non zero if a catastrophic check fires, so it works as a regression gate, except for "only a footer left visible", which is printed but not counted: read that line yourself. The
 `--dir` tier runs in CI on every pull request. `evaluate` needs annotations; see
 `docs/annotation.md`. `verify:package` installs the real tarball and checks the README examples and
 the missing/corrupt asset behaviour against it, which source tests cannot do.
@@ -162,15 +163,19 @@ directory at runtime.
 
 `docs/annotation-guide.md` is the source of truth for what each label means. `PROMPT_VERSION` in
 `src/annotate/prompt.ts` must change whenever the guide changes in a way that could alter a label,
-so runs made under different conventions are never silently compared.
+so runs made under different conventions are never silently compared. The TypeSafe provider has its
+own, `TYPESAFE_PROMPT_VERSION` in `src/annotate/typesafe-prompt.ts`: change both.
 
 ## Privacy
 
 The working corpus is private email.
 
-- Nothing contacts the network except `email-content annotate`, which is opt in and fails closed.
-- Never log message bodies, subjects or addresses. The corpus database stores hashes, offsets and
-  counts only.
+- Nothing in the package contacts the network except `email-content annotate`, which is opt in and
+  fails closed. The unpublished capture harness in `tools/client-capture/`, which generates
+  `test/fixtures/clients/`, does too, but only with synthetic messages and test accounts.
+- Never log message bodies, subjects or addresses. The corpus database stores no
+  body text, subjects or addresses (sender and subject are hashed), but it does hold file paths,
+  Message-IDs and sender domains, so treat it as private too.
 - `data/`, `annotations/*.jsonl`, `docs/corpus-report.md` and `.env` are gitignored, and
   `corpus-report.md` is excluded from the npm tarball as well.
 - Source `.eml` files are opened read only and never modified.
