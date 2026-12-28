@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.30](https://github.com/postalsys/email-content/compare/v0.1.29...v0.1.30) (2026-12-28)
+
+
+### Bug Fixes
+
+* update dependencies ([84f914c](https://github.com/postalsys/email-content/commit/84f914cdc0535af38785a6f9b7f3560eeb6910ac))
+
 ## [0.1.29](https://github.com/postalsys/email-content/compare/v0.1.28...v0.1.29) (2026-12-26)
 
 
