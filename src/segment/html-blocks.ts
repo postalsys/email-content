@@ -437,7 +437,7 @@ const MAX_UNCLOSED_TAGS = 500;
  */
 const MAX_TEXT_RUNS = 15000;
 
-/** Both spellings of each name: the parser's tables and void list match the raw tag name. */
+/** Both spellings of each name: the parser's close tables match the raw tag name. */
 function withUpperCase(names: readonly string[]): Set<string> {
     return new Set(names.flatMap(name => [name, name.toUpperCase()]));
 }
@@ -452,8 +452,17 @@ function closeTable(table: Readonly<Record<string, readonly string[]>>): Map<str
     return map;
 }
 
-/** node-html-parser's own void list, so only these spellings leave nothing open. */
-const VOID_TAGS = withUpperCase(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+/** Every way to write each name in ASCII letters of either case. */
+function withAnyCase(names: readonly string[]): Set<string> {
+    return new Set(names.flatMap(name => [...name].reduce<string[]>((spellings, c) => spellings.flatMap(start => [start + c, start + c.toUpperCase()]), [''])));
+}
+
+/**
+ * node-html-parser's own void list, matched in any case since 9.0.25. The spellings are listed, as
+ * the parser does, because lowercasing the name would also fold the Kelvin sign, which the parser
+ * accepts in a tag name, into the k of <link>.
+ */
+const VOID_TAGS = withAnyCase(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
 /** Elements whose content the parser reads as text up to their end tag, in any case. */
 const RAW_TEXT_TAGS = new Set(['script', 'noscript', 'style', 'pre', 'textarea', 'title', 'iframe', 'xmp', 'noembed', 'noframes']);

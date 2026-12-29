@@ -320,11 +320,11 @@ describe('hostile input stays bounded', () => {
         // The guard counted a fixed list of block tags, so unclosed inline and sectioning tags
         // reached node-html-parser, whose cleanup of the elements left open is cubic: 5,000
         // unclosed <b> took 26 seconds and 10,000 took 206.
-        for (const unit of ['<b>x', '<i>', '<a href="#">x', '<section>x', '<center>x', '<font>x', '<Br>']) {
+        for (const unit of ['<b>x', '<i>', '<a href="#">x', '<section>x', '<center>x', '<font>x']) {
             assert.equal(isPathologicalHtml(`<p>hi</p>${unit.repeat(5000)}`), true, unit);
         }
         // Elements the parser closes implicitly are not left open, whatever their number.
-        for (const unit of ['<p>para', '<li>item', '<td>cell', '<dt>term', '<h1>x', '<h2>a<h2>b', '<br>', '<img src="x">']) {
+        for (const unit of ['<p>para', '<li>item', '<td>cell', '<dt>term', '<h1>x', '<h2>a<h2>b', '<br>', '<Br>', '<img src="x">']) {
             assert.equal(isPathologicalHtml(unit.repeat(5000)), false, unit);
         }
         assert.equal(isPathologicalHtml('<b>x</b>'.repeat(5000)), false);
@@ -377,7 +377,8 @@ describe('hostile input stays bounded', () => {
             '<b title="x></b>">',
             '<a>x</a!>',
             '<tr>',
-            '<Br>',
+            // the Kelvin sign is not an ASCII k, so this is not a void <link>
+            '<lin\u212A>',
             '<ul><li><b>x</ul>',
             '<table><tr><td>x',
             '<tbody><tr><td><b>x</tbody>',
@@ -405,6 +406,9 @@ describe('hostile input stays bounded', () => {
             '<!--<b>-->',
             '<table><tfoot><tr><td>x</table>',
             '<br/>',
+            // void tags match in any case (node-html-parser 9.0.25 and later)
+            '<Br>',
+            '<iMg src="x">',
             '<div/>',
             // end tags match in any case (node-html-parser 9.0.18 and later)
             '<b>x</B>',
