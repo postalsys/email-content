@@ -65,7 +65,7 @@
     "dependencies": {
         "@zone-eu/mailsplit": "5.4.34",
         "libmime": "5.6.6",
-        "node-html-parser": "9.0.25"
+        "node-html-parser": "9.1.0"
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",
